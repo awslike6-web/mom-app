@@ -14,6 +14,7 @@ function statusToCode(status) {
   if (status === 400) return "bad_request";
   if (status === 403) return "forbidden";
   if (status === 404) return "not_found";
+  if (status === 503) return "service_unavailable";
   return "server";
 }
 
@@ -26,6 +27,7 @@ export function toFriendlyMessage(err) {
   if (code === "timeout") return "시간이 오래 걸리고 있어요. 다시 한 번 눌러 주세요.";
   if (code === "unauthorized") return "연결이 끊겼어요. 가족에게 받은 링크로 다시 열어 주세요.";
   if (code === "bad_request") return "사진이나 글을 다시 확인해 주세요.";
+  if (code === "service_unavailable") return "아직 준비 중인 기능이에요. 가족에게 연결 설정을 확인해 주세요.";
   if (code === "demo") return "체험 모드에서는 AI 분석을 쓸 수 없어요. '직접 입력'을 이용해 주세요.";
   return "잠시 문제가 생겼어요. 조금 뒤에 다시 해 주세요.";
 }
@@ -130,6 +132,54 @@ export function createApiClient({
       return request(`/api/english/items/${encodeURIComponent(id)}`, {
         method: "PATCH",
         body: { outcome, reviewedDate },
+      });
+    },
+    async getStocksOverview(force = false) {
+      const path = force ? "/api/stocks/overview?force=true" : "/api/stocks/overview";
+      return request(path, { method: "GET" });
+    },
+    async searchStocks(query) {
+      return request(`/api/stocks/search?q=${encodeURIComponent(query)}`, { method: "GET" });
+    },
+    async checkStock(payload, { signal } = {}) {
+      return request("/api/stocks/check", {
+        method: "POST",
+        body: payload,
+        timeoutMs: payload?.includeAi ? CONFIG.ANALYZE_TIMEOUT_MS : CONFIG.REQUEST_TIMEOUT_MS,
+        signal,
+      });
+    },
+    async addStockItem(payload) {
+      return request("/api/stocks/items", {
+        method: "POST",
+        body: payload,
+      });
+    },
+    async updateStockItem(id, payload) {
+      return request(`/api/stocks/items/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        body: payload,
+      });
+    },
+    async deleteStockItem(id) {
+      return request(`/api/stocks/items/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+      });
+    },
+    async getStockBriefing(id, forceRefresh = false, { signal } = {}) {
+      return request("/api/stocks/briefing", {
+        method: "POST",
+        body: { id, forceRefresh },
+        timeoutMs: CONFIG.ANALYZE_TIMEOUT_MS,
+        signal,
+      });
+    },
+    async explainStock(payload, { signal } = {}) {
+      return request("/api/stocks/explain", {
+        method: "POST",
+        body: payload,
+        timeoutMs: CONFIG.ANALYZE_TIMEOUT_MS,
+        signal,
       });
     },
   };

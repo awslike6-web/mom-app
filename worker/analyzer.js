@@ -48,7 +48,7 @@ const ANALYSIS_SCHEMA = {
   required: ["items"],
 };
 
-function parseImagePayload(rawBase64, rawMimeType) {
+export function parseImagePayload(rawBase64, rawMimeType) {
   let cleanBase64 = typeof rawBase64 === "string" ? rawBase64.trim() : "";
   let mimeType = typeof rawMimeType === "string" ? rawMimeType.trim().toLowerCase() : "";
 
@@ -110,7 +110,7 @@ function parseJsonResponseText(rawText) {
   return JSON.parse(cleaned);
 }
 
-async function callGeminiInteractions(env, model, inputBlocks, fetchImpl) {
+async function callGeminiInteractions(env, model, { systemInstruction, inputBlocks, schema, thinkingLevel = "low" }, fetchImpl) {
   const res = await fetchImpl(GEMINI_INTERACTIONS_URL, {
     method: "POST",
     headers: {
@@ -121,15 +121,15 @@ async function callGeminiInteractions(env, model, inputBlocks, fetchImpl) {
     body: JSON.stringify({
       model,
       store: false,
-      system_instruction: SYSTEM_INSTRUCTION,
+      system_instruction: systemInstruction,
       input: inputBlocks,
       generation_config: {
-        thinking_level: "low",
+        thinking_level: thinkingLevel,
       },
       response_format: {
         type: "text",
         mime_type: "application/json",
-        schema: ANALYSIS_SCHEMA,
+        schema,
       },
     }),
   });
@@ -140,6 +140,49 @@ async function callGeminiInteractions(env, model, inputBlocks, fetchImpl) {
     throw err;
   }
   return res.json();
+}
+
+/**
+ * Calls Gemini Interactions API with structured JSON output and automatic fallback model retry.
+ */
+export async function invokeGeminiStructured(
+  env,
+  { systemInstruction, inputBlocks, schema, thinkingLevel = "low" },
+  fetchImpl = fetch
+) {
+  const primaryModel = sanitizeText(env.LLM_MODEL, 80) || DEFAULT_LLM_MODEL;
+  const fallbackModel = sanitizeText(env.LLM_FALLBACK_MODEL, 80) || DEFAULT_FALLBACK_MODEL;
+
+  let modelUsed = primaryModel;
+  let data;
+  try {
+    data = await callGeminiInteractions(
+      env,
+      primaryModel,
+      { systemInstruction, inputBlocks, schema, thinkingLevel },
+      fetchImpl
+    );
+  } catch (err) {
+    if (RETRYABLE_UPSTREAM_STATUSES.has(err.upstreamStatus) && fallbackModel && fallbackModel !== primaryModel) {
+      modelUsed = fallbackModel;
+      data = await callGeminiInteractions(
+        env,
+        fallbackModel,
+        { systemInstruction, inputBlocks, schema, thinkingLevel },
+        fetchImpl
+      );
+    } else {
+      throw err;
+    }
+  }
+
+  const rawText = extractModelOutputText(data);
+  if (!rawText) {
+    throw new Error("EMPTY_MODEL_OUTPUT");
+  }
+
+  const parsed = parseJsonResponseText(rawText);
+  return { parsed, rawText, modelUsed };
 }
 
 /**
@@ -171,28 +214,16 @@ export async function analyzeCaptureInput(env, payload, fetchImpl = fetch) {
     });
   }
 
-  const primaryModel = sanitizeText(env.LLM_MODEL, 80) || DEFAULT_LLM_MODEL;
-  const fallbackModel = sanitizeText(env.LLM_FALLBACK_MODEL, 80) || DEFAULT_FALLBACK_MODEL;
-
-  let modelUsed = primaryModel;
-  let data;
-  try {
-    data = await callGeminiInteractions(env, primaryModel, inputBlocks, fetchImpl);
-  } catch (err) {
-    if (RETRYABLE_UPSTREAM_STATUSES.has(err.upstreamStatus) && fallbackModel && fallbackModel !== primaryModel) {
-      modelUsed = fallbackModel;
-      data = await callGeminiInteractions(env, fallbackModel, inputBlocks, fetchImpl);
-    } else {
-      throw err;
-    }
-  }
-
-  const rawText = extractModelOutputText(data);
-  if (!rawText) {
-    throw new Error("EMPTY_MODEL_OUTPUT");
-  }
-
-  const parsed = parseJsonResponseText(rawText);
+  const { parsed, modelUsed } = await invokeGeminiStructured(
+    env,
+    {
+      systemInstruction: SYSTEM_INSTRUCTION,
+      inputBlocks,
+      schema: ANALYSIS_SCHEMA,
+      thinkingLevel: "low",
+    },
+    fetchImpl
+  );
   const rawItems = Array.isArray(parsed?.items) ? parsed.items : [];
   const defaultUnit = image ? "캡처 분석" : "제미나이 회화";
   const defaultSource = image ? "화면 캡처" : "텍스트 복붙";

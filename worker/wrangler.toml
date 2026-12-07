@@ -6,6 +6,7 @@ compatibility_date = "2025-01-01"
 # - NOTION_TOKEN          : Notion Integration Secret Token
 # - NOTION_CONFIG_DB_ID   : 운영 설정 DB ID
 # - NOTION_ENGLISH_DB_ID  : 영어 복습 DB ID
+# - NOTION_STOCKS_DB_ID   : 주식 관심종목 DB ID
 # - LLM_API_KEY           : Google AI Studio Gemini API Key
 # - FAMILY_ACCESS_KEY     : 프론트엔드 X-Family-Key 인증 헤더 검증용 가족 키
 # - ALLOWED_ORIGINS       : 허용 Origin 목록 (쉼표 구분, 예: https://<github-id>.github.io)

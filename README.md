@@ -34,7 +34,9 @@ mom-app/
 │       ├── english.js          # 오늘의 복습 카드 화면
 │       ├── english-list.js     # 표현 모음 목록
 │       ├── english-add.js      # 사진 캡처/복붙 AI 분석 및 직접 입력 흐름
-│       └── placeholder.js      # 향후 탭(주식/농사) 준비 화면
+│       ├── stocks.js           # 주식 탭(요약, 상세 3줄 브리핑, 메모, TTS)
+│       ├── stocks_modal.js     # 종목 검색·5초 안전 검문소·캡처 쉬운 풀이 모달
+│       └── placeholder.js      # 향후 탭(농사) 준비 화면
 ├── tools/
 │   ├── serve.mjs               # 로컬 정적 테스트 서버 (4173)
 │   ├── mock-api.mjs            # 로컬 모의 Worker API 서버 (8787)
@@ -45,6 +47,8 @@ mom-app/
 │   ├── index.js                # Cloudflare Worker 엔트리 (CORS, X-Family-Key 인증)
 │   ├── security.js             # Origin Allowlist, 상수 시간 키 비교, KST 날짜
 │   ├── notion.js               # 운영 설정 / 영어 복습 DB 연동
+│   ├── stocks_provider.js      # 네이버 금융/Yahoo Finance 시세·뉴스 및 안전 신호등
+│   ├── stocks.js               # 주식 API 핸들러 및 노션 주식 관심종목 DB 연동
 │   ├── analyzer.js             # Gemini Interactions API 캡처/텍스트 분석
 │   ├── wrangler.toml           # Worker 설정 (시크릿 미포함)
 │   └── .dev.vars.example       # 로컬 dev 시크릿 예시
@@ -81,6 +85,16 @@ mom-app/
 - `마지막 복습일` (Date)
 - `복습 횟수` (Number)
 
+### 3) `주식 관심종목` DB
+- `종목명` (Title)
+- `티커` (Text)
+- `시장` (Select: `국내`, `미국`)
+- `구분` (Select: `보유`, `관심`)
+- `한줄 메모` (Text)
+- `활성` (Checkbox)
+- `최근 브리핑` (Text)
+- `브리핑 시각` (Text, KST ISO `+09:00`)
+
 ---
 
 ## 워커 시크릿 & 연결 온보딩
@@ -89,6 +103,7 @@ mom-app/
 - `NOTION_TOKEN`: Notion Integration 시크릿 토큰
 - `NOTION_CONFIG_DB_ID`: `운영 설정` DB ID
 - `NOTION_ENGLISH_DB_ID`: `영어 복습` DB ID
+- `NOTION_STOCKS_DB_ID`: `주식 관심종목` DB ID
 - `LLM_API_KEY`: Google AI Studio Gemini API Key
 - `FAMILY_ACCESS_KEY`: 가족 접근 키 (**24자 이상 URL-safe 무작위 문자열 권장**)
 - `ALLOWED_ORIGINS`: 허용 브라우저 Origin 목록 (쉼표 구분, 경로 제외 예: `https://<github-id>.github.io`)
@@ -146,3 +161,11 @@ npm.cmd run mobile-check
 | `POST /api/english/analyze` | 캡처 이미지(압축 Base64) 또는 텍스트 AI 구조화 분석 |
 | `POST /api/english/items` | 확인한 표현 1~5건 저장 (중복 표현 방어 포함) |
 | `PATCH /api/english/items/:id` | 복습 결과(`know` \| `again`) 갱신 (당일 중복 카운트 방어) |
+| `GET /api/stocks/overview` | 활성 종목 시세·안전 신호등·요약 조회 |
+| `GET /api/stocks/search` | 국내/미국 통합 종목 검색 (최대 5건) |
+| `POST /api/stocks/check` | 규칙 기반 5초 안전 신호등(선택 AI 풀이) |
+| `POST /api/stocks/items` | 종목 담기 / 비활성 종목 재활성화(메모 보존) |
+| `PATCH /api/stocks/items/:id` | 한 줄 메모·구분(`보유`/`관심`) 수정 |
+| `DELETE /api/stocks/items/:id` | 종목 빼기(`활성=false` soft-delete) |
+| `POST /api/stocks/briefing` | 3줄 브리핑 조회 (노션 4시간 캐시) |
+| `POST /api/stocks/explain` | 증권사 화면 캡처·질문 쉬운 풀이 |

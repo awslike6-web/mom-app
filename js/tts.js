@@ -16,6 +16,21 @@ export function pickEnglishVoice(voices = []) {
 }
 
 /**
+ * Picks the clearest Korean voice available on the device (ko-KR -> any ko).
+ */
+export function pickKoreanVoice(voices = []) {
+  if (!Array.isArray(voices) || voices.length === 0) return null;
+  const norm = (v) => String(v?.lang || "").toLowerCase().replace("_", "-");
+
+  return (
+    voices.find((v) => norm(v) === "ko-kr") ||
+    voices.find((v) => norm(v).startsWith("ko-kr")) ||
+    voices.find((v) => norm(v).startsWith("ko")) ||
+    null
+  );
+}
+
+/**
  * Clamps TTS playback speed between 0.5x and 1.5x.
  */
 export function clampRate(rate) {
@@ -45,7 +60,7 @@ export function createTts({ win = globalThis, getRate = () => 0.85 } = {}) {
   return {
     supported,
 
-    speak(text, { lang = "en-US" } = {}) {
+    speak(text, { lang = "en-US", onEnd } = {}) {
       const clean = String(text || "").trim();
       if (!supported || !clean) return false;
 
@@ -55,9 +70,18 @@ export function createTts({ win = globalThis, getRate = () => 0.85 } = {}) {
       utter.lang = lang;
       utter.rate = clampRate(getRate());
 
-      if (lang.toLowerCase().startsWith("en")) {
+      const lowerLang = lang.toLowerCase();
+      if (lowerLang.startsWith("en")) {
         const chosen = pickEnglishVoice(voices);
         if (chosen) utter.voice = chosen;
+      } else if (lowerLang.startsWith("ko")) {
+        const chosen = pickKoreanVoice(voices);
+        if (chosen) utter.voice = chosen;
+      }
+
+      if (typeof onEnd === "function") {
+        utter.onend = () => onEnd();
+        utter.onerror = () => onEnd();
       }
 
       try {

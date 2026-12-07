@@ -32,6 +32,7 @@ cd worker
 npx.cmd wrangler secret put NOTION_TOKEN
 npx.cmd wrangler secret put NOTION_CONFIG_DB_ID
 npx.cmd wrangler secret put NOTION_ENGLISH_DB_ID
+npx.cmd wrangler secret put NOTION_STOCKS_DB_ID
 npx.cmd wrangler secret put LLM_API_KEY
 npx.cmd wrangler secret put FAMILY_ACCESS_KEY
 npx.cmd wrangler secret put ALLOWED_ORIGINS

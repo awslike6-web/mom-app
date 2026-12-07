@@ -3,6 +3,7 @@ import { CONFIG } from "./config.js";
 import { createDataService, normalizeConfig } from "./data.js";
 import { createEnglishModule } from "./modules/english.js";
 import { createPlaceholderModule } from "./modules/placeholder.js";
+import { createStocksModule } from "./modules/stocks.js";
 import {
   buildCleanHash,
   buildExternalOpenUrl,
@@ -366,7 +367,9 @@ export async function boot() {
     state.activeTabKey = tabDef.route;
     state.activeModule = tabDef.module === "english"
       ? createEnglishModule(ctx)
-      : createPlaceholderModule(ctx, tabDef);
+      : tabDef.module === "stocks"
+        ? createStocksModule(ctx)
+        : createPlaceholderModule(ctx, tabDef);
 
     state.activeModule.mount(appStage, route);
     appStage?.focus?.({ preventScroll: true });

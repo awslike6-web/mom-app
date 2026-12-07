@@ -13,6 +13,24 @@ import {
   isOriginAllowed,
   jsonResponse,
 } from "./security.js";
+import {
+  handleAddStockItem,
+  handleDeleteStockItem,
+  handlePatchStockItem,
+  handleStockBriefing,
+  handleStockExplain,
+  handleStocksCheck,
+  handleStocksOverview,
+  handleStocksSearch,
+} from "./stocks.js";
+
+function safeDecodeSegment(seg) {
+  try {
+    return decodeURIComponent(seg);
+  } catch {
+    return null;
+  }
+}
 
 function matchRoute(pathname) {
   if (pathname === "/api/config") return { route: "config" };
@@ -20,7 +38,19 @@ function matchRoute(pathname) {
   if (pathname === "/api/english/analyze") return { route: "english-analyze" };
   const itemMatch = pathname.match(/^\/api\/english\/items\/([^/]+)$/);
   if (itemMatch) {
-    return { route: "english-item-patch", id: decodeURIComponent(itemMatch[1]) };
+    const id = safeDecodeSegment(itemMatch[1]);
+    return id ? { route: "english-item-patch", id } : null;
+  }
+  if (pathname === "/api/stocks/overview") return { route: "stocks-overview" };
+  if (pathname === "/api/stocks/search") return { route: "stocks-search" };
+  if (pathname === "/api/stocks/check") return { route: "stocks-check" };
+  if (pathname === "/api/stocks/items") return { route: "stocks-items" };
+  if (pathname === "/api/stocks/briefing") return { route: "stocks-briefing" };
+  if (pathname === "/api/stocks/explain") return { route: "stocks-explain" };
+  const stockItemMatch = pathname.match(/^\/api\/stocks\/items\/([^/]+)$/);
+  if (stockItemMatch) {
+    const id = safeDecodeSegment(stockItemMatch[1]);
+    return id ? { route: "stocks-item-id", id } : null;
   }
   return null;
 }
@@ -42,6 +72,9 @@ function hasRequiredSecrets(route, env) {
   }
   if (route === "english-analyze") {
     return Boolean(env.LLM_API_KEY);
+  }
+  if (route.startsWith("stocks-")) {
+    return true;
   }
   return false;
 }
@@ -85,7 +118,14 @@ export function createWorkerHandler(fetchImpl = fetch) {
       (matched.route === "config" && method === "GET") ||
       (matched.route === "english-items" && (method === "GET" || method === "POST")) ||
       (matched.route === "english-analyze" && method === "POST") ||
-      (matched.route === "english-item-patch" && method === "PATCH");
+      (matched.route === "english-item-patch" && method === "PATCH") ||
+      (matched.route === "stocks-overview" && method === "GET") ||
+      (matched.route === "stocks-search" && method === "GET") ||
+      (matched.route === "stocks-check" && method === "POST") ||
+      (matched.route === "stocks-items" && method === "POST") ||
+      (matched.route === "stocks-briefing" && method === "POST") ||
+      (matched.route === "stocks-explain" && method === "POST") ||
+      (matched.route === "stocks-item-id" && (method === "PATCH" || method === "DELETE"));
 
     if (!isValidMethodForRoute) {
       return jsonResponse({ error: "Method not allowed for this route" }, 405, origin, env);
@@ -133,6 +173,51 @@ export function createWorkerHandler(fetchImpl = fetch) {
       if (matched.route === "english-item-patch") {
         const body = await readJsonBody(request);
         const result = await updateEnglishReview(env, matched.id, body, fetchImpl);
+        return jsonResponse(result, 200, origin, env);
+      }
+
+      if (matched.route === "stocks-overview") {
+        const result = await handleStocksOverview(env, url, fetchImpl);
+        return jsonResponse(result, 200, origin, env);
+      }
+
+      if (matched.route === "stocks-search") {
+        const result = await handleStocksSearch(url, fetchImpl);
+        return jsonResponse(result, 200, origin, env);
+      }
+
+      if (matched.route === "stocks-check") {
+        const body = await readJsonBody(request);
+        const result = await handleStocksCheck(env, body, fetchImpl);
+        return jsonResponse(result, 200, origin, env);
+      }
+
+      if (matched.route === "stocks-items") {
+        const body = await readJsonBody(request);
+        const result = await handleAddStockItem(env, body, fetchImpl);
+        return jsonResponse(result.data, result.status, origin, env);
+      }
+
+      if (matched.route === "stocks-item-id" && method === "PATCH") {
+        const body = await readJsonBody(request);
+        const result = await handlePatchStockItem(env, matched.id, body, fetchImpl);
+        return jsonResponse(result, 200, origin, env);
+      }
+
+      if (matched.route === "stocks-item-id" && method === "DELETE") {
+        const result = await handleDeleteStockItem(env, matched.id, fetchImpl);
+        return jsonResponse(result, 200, origin, env);
+      }
+
+      if (matched.route === "stocks-briefing") {
+        const body = await readJsonBody(request);
+        const result = await handleStockBriefing(env, body, fetchImpl);
+        return jsonResponse(result, 200, origin, env);
+      }
+
+      if (matched.route === "stocks-explain") {
+        const body = await readJsonBody(request);
+        const result = await handleStockExplain(env, body, fetchImpl);
         return jsonResponse(result, 200, origin, env);
       }
 

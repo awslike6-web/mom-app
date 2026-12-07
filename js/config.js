@@ -14,7 +14,9 @@ export const CONFIG = {
     PENDING_REVIEWS: "mom-app:pending-reviews:v1",
     TTS_RATE: "mom-app:tts-rate:v1",
     FONT_STEP: "mom-app:font-step:v1",
+    STOCKS_OVERVIEW_CACHE: "mom-app:stocks:overview",
   },
+  STOCKS_OVERVIEW_TTL_MS: 10 * 60 * 1000,
   DEFAULT_REMOTE_CONFIG: {
     appTitle: "생활 비서",
     activeTabs: ["영어"],
@@ -26,7 +28,7 @@ export const CONFIG = {
   },
   TABS: [
     { key: "영어", route: "english", label: "영어", icon: "🔤", module: "english" },
-    { key: "주식", route: "stocks", label: "주식", icon: "📈", module: "placeholder" },
+    { key: "주식", route: "stocks", label: "주식", icon: "📈", module: "stocks" },
     { key: "농사", route: "farming", label: "농사", icon: "🌱", module: "placeholder" },
   ],
   TTS_RATE_OPTIONS: [

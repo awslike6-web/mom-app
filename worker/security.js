@@ -5,7 +5,7 @@ export const DEFAULT_DEV_ORIGINS = new Set([
   "http://127.0.0.1:8787",
 ]);
 
-export const ALLOWED_METHODS = new Set(["GET", "POST", "PATCH", "OPTIONS"]);
+export const ALLOWED_METHODS = new Set(["GET", "POST", "PATCH", "DELETE", "OPTIONS"]);
 
 const PAGE_ID_REGEX = /^[0-9a-fA-F-]{32,36}$/;
 const YMD_REGEX = /^\d{4}-\d{2}-\d{2}$/;
@@ -41,7 +41,7 @@ export function isOriginAllowed(origin, env) {
 export function buildCorsHeaders(origin, env) {
   const headers = {
     Vary: "Origin",
-    "Access-Control-Allow-Methods": "GET, POST, PATCH, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type, X-Family-Key",
     "Access-Control-Max-Age": "86400",
   };
@@ -98,6 +98,28 @@ export function getKstDateString(date = new Date()) {
     map[part.type] = part.value;
   }
   return `${map.year}-${map.month}-${map.day}`;
+}
+
+/**
+ * Returns the current timestamp in KST (Asia/Seoul) formatted as YYYY-MM-DDTHH:mm:ss+09:00.
+ */
+export function getKstIsoString(date = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Seoul",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(date);
+  const map = {};
+  for (const part of parts) {
+    map[part.type] = part.value;
+  }
+  const hour = map.hour === "24" ? "00" : map.hour;
+  return `${map.year}-${map.month}-${map.day}T${hour}:${map.minute}:${map.second}+09:00`;
 }
 
 /**

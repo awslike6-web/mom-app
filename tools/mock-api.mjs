@@ -19,10 +19,47 @@ let items = seedRaw.map((item, idx) => ({
 }));
 let nextSeq = items.length + 1;
 
+const SAFETY_DISCLAIMER =
+  "실시간 매매용이 아닌 참고·위험 확인용이며, 기본 통과가 주가 상승을 보장하지 않습니다";
+
+let stocks = [
+  {
+    id: "10000000-0000-4000-8000-000000000001",
+    name: "한빛전자",
+    ticker: "000101",
+    market: "국내",
+    group: "보유",
+    price: 74500,
+    changeRate: 2.35,
+    currency: "KRW",
+    riskLevel: "safe",
+    oneLine: "반도체 수출 호조로 차분한 상승 흐름이에요.",
+    memo: "배당금 들어오는 날 확인하기",
+    active: true,
+    briefingAt: "2026-12-07T10:30:00+09:00",
+  },
+  {
+    id: "10000000-0000-4000-8000-000000000002",
+    name: "미래바이오",
+    ticker: "000202",
+    market: "국내",
+    group: "관심",
+    price: 18400,
+    changeRate: -3.15,
+    currency: "KRW",
+    riskLevel: "caution",
+    oneLine: "최근 적자 상태라 한 번 더 살피셔야 해요.",
+    memo: "",
+    active: true,
+    briefingAt: "2026-12-07T09:15:00+09:00",
+  },
+];
+let nextStockSeq = stocks.length + 1;
+
 function corsHeaders(origin) {
   const headers = {
     Vary: "Origin",
-    "Access-Control-Allow-Methods": "GET, POST, PATCH, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type, X-Family-Key",
     "Access-Control-Max-Age": "86400",
   };
@@ -235,6 +272,181 @@ const server = http.createServer(async (req, res) => {
             source: "모의 분석",
           },
         ],
+      },
+      origin
+    );
+  }
+
+  if (method === "GET" && pathname === "/api/stocks/overview") {
+    const activeItems = stocks.filter((s) => s.active);
+    return sendJson(
+      res,
+      200,
+      {
+        updatedAt: "2026-12-07T15:30:00+09:00",
+        summaryText: `총 ${activeItems.length}종목 (보유 ${activeItems.filter((s) => s.group === "보유").length} · 관심 ${activeItems.filter((s) => s.group === "관심").length}) · 주의 신호 1종목이 있어요.`,
+        items: activeItems.map(({ active: _a, ...rest }) => rest),
+      },
+      origin
+    );
+  }
+
+  if (method === "GET" && pathname === "/api/stocks/search") {
+    const q = (url.searchParams.get("q") || "").trim();
+    const all = [
+      { name: "한빛전자", ticker: "000101", market: "국내", exchange: "KOSPI" },
+      { name: "초저가테마", ticker: "000999", market: "국내", exchange: "KOSDAQ" },
+      { name: "글로벌클라우드", ticker: "ACME", market: "미국", exchange: "NASDAQ" },
+    ];
+    const filtered = all.filter((c) => c.name.includes(q) || c.ticker.toLowerCase().includes(q.toLowerCase()));
+    return sendJson(res, 200, { candidates: filtered.length ? filtered : all }, origin);
+  }
+
+  if (method === "POST" && pathname === "/api/stocks/check") {
+    const body = await readJson(req).catch(() => ({}));
+    const isDanger = body.ticker === "000999";
+    return sendJson(
+      res,
+      200,
+      {
+        quote: {
+          name: body.name || "초저가테마",
+          ticker: body.ticker || "000999",
+          market: body.market || "국내",
+          currency: body.market === "미국" ? "USD" : "KRW",
+          price: isDanger ? 780 : 185.4,
+          changeRate: isDanger ? 14.2 : 1.85,
+        },
+        risk: isDanger
+          ? {
+              level: "danger",
+              label: "피하는 게 좋아요",
+              badges: ["1,000원 미만 동전주", "소형주(1천억 미만)"],
+              easyReasons: [
+                "주가가 1,000원보다 낮아 가격 변동이 매우 클 수 있어요.",
+                "회사 규모(시가총액 1,000억 미만)가 작아 가격 출렁임이 큽니다.",
+              ],
+              disclaimer: SAFETY_DISCLAIMER,
+            }
+          : {
+              level: "safe",
+              label: "눈에 띄는 위험 신호 없음",
+              badges: [],
+              easyReasons: ["거래 정지나 급등 과열 같은 큰 위험 신호는 보이지 않아요."],
+              disclaimer: SAFETY_DISCLAIMER,
+            },
+        news: [{ title: "최근 실적 발표 및 사업 계획 안내", source: "모의뉴스", link: "https://example.com", pubDate: "2026-12-07" }],
+        ...(body.includeAi ? {
+          aiGuide: {
+            summary3Lines: ["최근 큰 악재 없이 차분한 흐름이에요.", "거래량도 안정적인 편입니다.", "투자 전에는 여유 자금인지 먼저 확인하세요."],
+            terms: [{ word: "시가총액", easy: "회사 전체 주식의 가격을 모두 더한 금액이에요." }],
+          },
+        } : {}),
+      },
+      origin
+    );
+  }
+
+  if (method === "POST" && pathname === "/api/stocks/items") {
+    const body = await readJson(req).catch(() => ({}));
+    const existing = stocks.find((s) => s.ticker === body.ticker && s.market === body.market);
+    if (existing) {
+      const wasInactive = !existing.active;
+      existing.active = true;
+      existing.group = body.group || existing.group;
+      if (body.memo) existing.memo = body.memo;
+      return sendJson(res, 200, { ok: true, restored: wasInactive, alreadyExists: !wasInactive, item: existing }, origin);
+    }
+    const created = {
+      id: `10000000-0000-4000-8000-${String(nextStockSeq++).padStart(12, "0")}`,
+      name: body.name || "새 종목",
+      ticker: body.ticker || "000303",
+      market: body.market || "국내",
+      group: body.group || "관심",
+      price: 50000,
+      changeRate: 0.5,
+      currency: body.market === "미국" ? "USD" : "KRW",
+      riskLevel: "safe",
+      oneLine: "새로 담은 종목이에요.",
+      memo: body.memo || "",
+      active: true,
+      briefingAt: "2026-12-07T15:30:00+09:00",
+    };
+    stocks.push(created);
+    return sendJson(res, 201, { ok: true, restored: false, item: created }, origin);
+  }
+
+  const stockMatch = pathname.match(/^\/api\/stocks\/items\/([^/]+)$/);
+  if (stockMatch && method === "PATCH") {
+    const id = decodeURIComponent(stockMatch[1]);
+    const body = await readJson(req).catch(() => ({}));
+    const item = stocks.find((s) => s.id === id);
+    if (!item) return sendJson(res, 404, { error: "Not found" }, origin);
+    if (Object.hasOwn(body, "memo")) item.memo = String(body.memo || "");
+    if (Object.hasOwn(body, "group")) item.group = String(body.group || "관심");
+    return sendJson(res, 200, { ok: true, id }, origin);
+  }
+
+  if (stockMatch && method === "DELETE") {
+    const id = decodeURIComponent(stockMatch[1]);
+    const item = stocks.find((s) => s.id === id);
+    if (!item) return sendJson(res, 404, { error: "Not found" }, origin);
+    item.active = false;
+    return sendJson(res, 200, { ok: true, id }, origin);
+  }
+
+  if (method === "POST" && pathname === "/api/stocks/briefing") {
+    const body = await readJson(req).catch(() => ({}));
+    const item = stocks.find((s) => s.id === body.id) || stocks[0];
+    return sendJson(
+      res,
+      200,
+      {
+        risk: {
+          level: item.riskLevel,
+          label: item.riskLevel === "caution" ? "한 번 더 확인하세요" : "눈에 띄는 위험 신호 없음",
+          badges: item.riskLevel === "caution" ? ["적자 기업"] : [],
+          easyReasons:
+            item.riskLevel === "caution"
+              ? ["최근 실적 기준 이익을 내지 못하고 있는 적자 상태예요."]
+              : ["거래 정지나 급등 과열 같은 큰 위험 신호는 보이지 않아요."],
+          disclaimer: SAFETY_DISCLAIMER,
+        },
+        oneLine: item.oneLine,
+        summary3Lines: [
+          `${item.name}은(는) 최근 수출과 실적 소식이 함께 나오며 움직이고 있어요.`,
+          "갑작스러운 악재 공시는 보이지 않고 거래량도 평범한 편이에요.",
+          "단기 오르내림보다 회사 본업이 꾸준히 잘 되는지 천천히 보세요.",
+        ],
+        terms: [
+          { word: "배당금", easy: "회사가 번 이익 중 일부를 주주에게 나누어 주는 돈이에요." },
+          { word: "시가총액", easy: "회사 전체의 크기를 돈으로 나타낸 값이에요." },
+        ],
+        news: [
+          { title: `${item.name} 분기 실적 및 사업 현황 안내`, source: "경제신문", link: "https://example.com/news1", pubDate: "2026-12-07" },
+        ],
+        cachedAt: item.briefingAt,
+        fromCache: !body.forceRefresh,
+      },
+      origin
+    );
+  }
+
+  if (method === "POST" && pathname === "/api/stocks/explain") {
+    await new Promise((r) => setTimeout(r, 200));
+    return sendJson(
+      res,
+      200,
+      {
+        summary3Lines: [
+          "화면에 보이는 '유상증자'는 회사가 새 주식을 발행해 돈을 모은다는 뜻이에요.",
+          "공장이나 기술에 투자하려고 돈을 모을 수도 있지만, 기존 주식 가치가 나눠질 수 있어요.",
+          "따라서 왜 돈을 모으는지 공시 이유를 꼭 확인하셔야 해요.",
+        ],
+        terms: [
+          { word: "유상증자", easy: "새 주식을 돈 받고 팔아 회사 자금을 늘리는 방법이에요." },
+        ],
+        caution: "단기간에 주가가 크게 흔들릴 수 있으니 서둘러 결정하지 마세요.",
       },
       origin
     );
