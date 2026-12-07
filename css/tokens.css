@@ -1,0 +1,114 @@
+:root {
+  --font-scale: 1.2;
+  --font-sans: "Pretendard Variable", "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+
+  --bg: #FFF8EE;
+  --surface: #FFFFFF;
+  --surface-soft: #F7EFE2;
+  --ink: #1A1A1A;
+  --ink-2: #3A3A3A;
+  --ink-muted: #595959;
+  --border: #8A8A8A;
+  --border-soft: #C9BFA9;
+
+  --primary: #1F5FBF;
+  --primary-ink: #FFFFFF;
+  --primary-soft: #E9F1FD;
+
+  --success: #1E7B4A;
+  --success-ink: #FFFFFF;
+  --success-soft: #E6F4EC;
+
+  --danger: #B3261E;
+  --danger-ink: #FFFFFF;
+  --danger-soft: #FCECEB;
+
+  --warn-soft: #FFF1D6;
+  --warn-border: #B26A00;
+
+  --focus: #FFB000;
+
+  --tap-min: 3.25rem;
+  --tabbar-h: 4.5rem;
+
+  --radius-sm: 0.75rem;
+  --radius-md: 1rem;
+  --radius-lg: 1.25rem;
+  --radius-pill: 999px;
+
+  --space-1: 0.375rem;
+  --space-2: 0.625rem;
+  --space-3: 0.875rem;
+  --space-4: 1.125rem;
+  --space-5: 1.5rem;
+
+  --shadow-card: 0 2px 10px rgba(26, 26, 26, 0.06);
+  --shadow-overlay: 0 12px 32px rgba(26, 26, 26, 0.22);
+}
+
+html {
+  font-size: calc(16px * var(--font-scale, 1.2));
+  -webkit-text-size-adjust: 100%;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background-color: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  line-height: 1.55;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+button,
+input,
+textarea,
+select {
+  font-family: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --border: #1A1A1A;
+    --border-soft: #3A3A3A;
+    --ink-muted: #2B2B2B;
+  }
+}

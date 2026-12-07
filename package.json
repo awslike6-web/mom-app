@@ -1,0 +1,13 @@
+{
+  "name": "mom-app",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/worker.test.mjs tests/frontend-core.test.mjs tests/frontend-data.test.mjs tests/frontend-pwa.test.mjs",
+    "serve": "node tools/serve.mjs 4173",
+    "mock-api": "node tools/mock-api.mjs 8787",
+    "mobile-check": "node tools/mobile-check.mjs",
+    "icons": "node tools/make-icons.mjs",
+    "link": "node tools/make-link.mjs"
+  }
+}
