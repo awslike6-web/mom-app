@@ -8,6 +8,7 @@ import {
   isSessionDone,
 } from "../srs.js";
 import { escapeHtml, withButtonLock } from "../ui.js";
+import { renderWordHighlightHtml } from "../tts.js";
 import { mountEnglishAdd } from "./english-add.js";
 import { renderEnglishList } from "./english-list.js";
 
@@ -161,13 +162,16 @@ export function createEnglishModule(ctx) {
         ${item.example ? `
           <div class="example-box">
             <p class="section-label">예문</p>
-            <p class="example" lang="en">${escapeHtml(item.example)}</p>
+            <p class="example" id="todayExampleText" lang="en">${renderWordHighlightHtml(item.example, escapeHtml)}</p>
           </div>
         ` : ""}
 
         <div class="btn-row">
           <button type="button" id="speakTermBtn" class="btn btn-soft">🔊 표현 듣기</button>
-          ${item.example ? `<button type="button" id="speakExampleBtn" class="btn btn-soft">🔊 예문 듣기</button>` : ""}
+          ${item.example ? `
+            <button type="button" id="speakExampleBtn" class="btn btn-soft">🔊 예문 듣기</button>
+            <button type="button" id="speakSlowWordsBtn" class="btn btn-soft" aria-pressed="false">🐢 한 단어씩</button>
+          ` : ""}
         </div>
 
         ${!state.revealed ? `
@@ -188,6 +192,27 @@ export function createEnglishModule(ctx) {
       </article>
     `;
 
+    const exampleEl = stage.querySelector("#todayExampleText");
+    const slowWordsBtn = stage.querySelector("#speakSlowWordsBtn");
+
+    function clearWordHighlights() {
+      exampleEl?.querySelectorAll(".is-active-word").forEach((el) => el.classList.remove("is-active-word"));
+    }
+
+    function resetSlowWordsUi() {
+      clearWordHighlights();
+      if (slowWordsBtn) {
+        slowWordsBtn.setAttribute("aria-pressed", "false");
+        slowWordsBtn.classList.remove("is-speaking");
+        slowWordsBtn.textContent = "🐢 한 단어씩";
+      }
+    }
+
+    function highlightWord(idx) {
+      clearWordHighlights();
+      exampleEl?.querySelector(`[data-word-idx="${idx}"]`)?.classList.add("is-active-word");
+    }
+
     stage.querySelector("#speakTermBtn")?.addEventListener("click", () => {
       if (!ctx.tts.speak(item.term)) {
         ctx.toast("이 화면에서는 소리가 안 나와요. 크롬이나 사파리로 열어 주세요.", { tone: "warn" });
@@ -200,7 +225,27 @@ export function createEnglishModule(ctx) {
       }
     });
 
+    slowWordsBtn?.addEventListener("click", () => {
+      if (ctx.tts.isWordByWordPlaying?.()) {
+        ctx.tts.stop();
+        return;
+      }
+      slowWordsBtn.setAttribute("aria-pressed", "true");
+      slowWordsBtn.classList.add("is-speaking");
+      slowWordsBtn.textContent = "⏹ 멈추기";
+      const ok = ctx.tts.speakWordByWord(item.example, {
+        onWordStart: highlightWord,
+        onDone: resetSlowWordsUi,
+        onStop: resetSlowWordsUi,
+      });
+      if (!ok) {
+        resetSlowWordsUi();
+        ctx.toast("이 화면에서는 소리가 안 나와요. 크롬이나 사파리로 열어 주세요.", { tone: "warn" });
+      }
+    });
+
     stage.querySelector("#revealBtn")?.addEventListener("click", () => {
+      ctx.tts?.stop?.();
       state.revealed = true;
       renderToday(stage);
     });
@@ -209,6 +254,7 @@ export function createEnglishModule(ctx) {
     const againBtn = stage.querySelector("#againBtn");
 
     async function handleAnswer(outcome) {
+      ctx.tts?.stop?.();
       await ctx.lock.run(`review:${item.id}`, () =>
         withButtonLock([knowBtn, againBtn], async () => {
           try {
@@ -297,6 +343,7 @@ export function createEnglishModule(ctx) {
     },
 
     update(route) {
+      ctx.tts?.stop?.();
       state.route = route || { tab: "english", sub: "today" };
       render();
     },

@@ -1,3 +1,4 @@
+import { renderWordHighlightHtml } from "../tts.js";
 import { escapeHtml } from "../ui.js";
 
 const MAX_LIST_RENDER = 200;
@@ -59,7 +60,13 @@ export function renderEnglishList(container, { items = [], tts, toast, onGoAdd }
               </div>
               <div class="list-details" hidden>
                 ${item.nuance ? `<p class="nuance">${escapeHtml(item.nuance)}</p>` : ""}
-                ${item.example ? `<p class="example" lang="en">${escapeHtml(item.example)}</p>` : ""}
+                ${item.example ? `
+                  <p class="example" lang="en">${renderWordHighlightHtml(item.example, escapeHtml)}</p>
+                  <div class="btn-row">
+                    <button type="button" class="btn btn-soft" data-list-example-tts="${escapeHtml(item.id)}">🔊 예문 듣기</button>
+                    <button type="button" class="btn btn-soft" data-list-words-tts="${escapeHtml(item.id)}" aria-pressed="false">🐢 한 단어씩</button>
+                  </div>
+                ` : ""}
                 ${item.exampleKo ? `<p class="example-ko">${escapeHtml(item.exampleKo)}</p>` : ""}
                 ${!item.nuance && !item.example && !item.exampleKo ? `<p class="nuance">추가 설명이 없어요.</p>` : ""}
               </div>
@@ -72,6 +79,7 @@ export function renderEnglishList(container, { items = [], tts, toast, onGoAdd }
 
   const byId = new Map(sorted.map((it) => [it.id, it]));
   const stack = container.querySelector("#englishListStack");
+  let activeWordsItemId = null;
 
   stack?.addEventListener("click", (e) => {
     const ttsBtn = e.target.closest("[data-tts-id]");
@@ -83,12 +91,71 @@ export function renderEnglishList(container, { items = [], tts, toast, onGoAdd }
       return;
     }
 
+    const exTtsBtn = e.target.closest("[data-list-example-tts]");
+    if (exTtsBtn) {
+      const target = byId.get(exTtsBtn.getAttribute("data-list-example-tts"));
+      if (target && !tts?.speak?.(target.example)) {
+        toast?.("이 화면에서는 소리가 안 나와요. 크롬이나 사파리로 열어 주세요.", { tone: "warn" });
+      }
+      return;
+    }
+
+    const wordsBtn = e.target.closest("[data-list-words-tts]");
+    if (wordsBtn) {
+      const itemId = wordsBtn.getAttribute("data-list-words-tts");
+      const target = byId.get(itemId);
+      if (!target?.example) return;
+
+      if (activeWordsItemId === itemId && tts?.isWordByWordPlaying?.()) {
+        tts.stop();
+        return;
+      }
+
+      const card = wordsBtn.closest(".list-card");
+      const exampleEl = card?.querySelector(".example");
+
+      const clearCardHighlights = () => {
+        exampleEl?.querySelectorAll(".is-active-word").forEach((el) => el.classList.remove("is-active-word"));
+      };
+
+      const resetBtnUi = () => {
+        clearCardHighlights();
+        if (activeWordsItemId === itemId) activeWordsItemId = null;
+        wordsBtn.setAttribute("aria-pressed", "false");
+        wordsBtn.classList.remove("is-speaking");
+        wordsBtn.textContent = "🐢 한 단어씩";
+      };
+
+      activeWordsItemId = itemId;
+      wordsBtn.setAttribute("aria-pressed", "true");
+      wordsBtn.classList.add("is-speaking");
+      wordsBtn.textContent = "⏹ 멈추기";
+
+      const ok = tts?.speakWordByWord?.(target.example, {
+        onWordStart: (idx) => {
+          clearCardHighlights();
+          exampleEl?.querySelector(`[data-word-idx="${idx}"]`)?.classList.add("is-active-word");
+        },
+        onDone: resetBtnUi,
+        onStop: resetBtnUi,
+      });
+
+      if (!ok) {
+        resetBtnUi();
+        toast?.("이 화면에서는 소리가 안 나와요. 크롬이나 사파리로 열어 주세요.", { tone: "warn" });
+      }
+      return;
+    }
+
     const toggleBtn = e.target.closest(".list-card-toggle");
     if (toggleBtn) {
       const card = toggleBtn.closest(".list-card");
       const details = card?.querySelector(".list-details");
       if (!details) return;
       const expanded = toggleBtn.getAttribute("aria-expanded") === "true";
+      if (expanded && card?.getAttribute("data-item-id") === activeWordsItemId) {
+        tts?.stop?.();
+      }
       toggleBtn.setAttribute("aria-expanded", String(!expanded));
       details.hidden = expanded;
     }

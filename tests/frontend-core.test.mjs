@@ -26,6 +26,7 @@ import { buildHash, parseRoute, resolveEnabledTabs } from "../js/router.js";
 import { computeTargetSize, splitDataUrl } from "../js/image.js";
 import { createActionLock, escapeHtml } from "../js/ui.js";
 import { computeFontScale, getHomeScreenGuide } from "../js/settings.js";
+import { renderWordHighlightHtml, tokenizeWords } from "../js/tts.js";
 
 test("srs: KST date, evaluation, daily deck capping, session requeue, and idempotency", () => {
   // 2026-12-07T15:30:00Z == 2026-12-08 KST
@@ -155,6 +156,21 @@ test("onboarding: hash parsing, API base validation, paste parsing, in-app detec
   assert.match(getHomeScreenGuide("android"), /Chrome|크롬/);
   assert.match(getHomeScreenGuide("ios"), /Safari|사파리/);
   assert.match(getHomeScreenGuide("other"), /홈 화면에 추가/);
+});
+
+test("tts word tokenization and highlight HTML preserve contractions, hyphens, spacing, and punctuation", () => {
+  const tokens = tokenizeWords("Let's use Wi-Fi, don't worry!");
+  assert.deepEqual(
+    tokens.map((t) => t.word),
+    ["Let's", "use", "Wi-Fi", "don't", "worry"]
+  );
+
+  const html = renderWordHighlightHtml("Let's go, <mom>!", escapeHtml);
+  assert.equal(
+    html,
+    '<span class="tts-word" data-word-idx="0">Let&#39;s</span> <span class="tts-word" data-word-idx="1">go</span>, &lt;<span class="tts-word" data-word-idx="2">mom</span>&gt;!'
+  );
+  assert.deepEqual(tokenizeWords("..."), []);
 });
 
 test("router: resolves active tabs in canonical order and parses sub-routes safely", () => {

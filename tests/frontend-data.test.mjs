@@ -220,6 +220,78 @@ test("tts controller: picks en-US voice first, invokes cancel then speak synchro
   assert.equal(noTts.speak("Hello"), false);
 });
 
+test("tts word-by-word: queues utterances synchronously and isolates stale callbacks via playbackId", () => {
+  const queued = [];
+  let cancels = 0;
+  class FakeUtterance {
+    constructor(text) {
+      this.text = text;
+    }
+  }
+  const tts = createTts({
+    getRate: () => 0.75,
+    win: {
+      SpeechSynthesisUtterance: FakeUtterance,
+      speechSynthesis: {
+        getVoices: () => [{ name: "US", lang: "en-US" }],
+        cancel: () => { cancels += 1; },
+        speak: (u) => { queued.push(u); },
+      },
+    },
+  });
+
+  const startedA = [];
+  let doneA = 0;
+  let stoppedA = 0;
+  assert.equal(
+    tts.speakWordByWord("Let's go home!", {
+      onWordStart: (idx, tok) => startedA.push(`${idx}:${tok.word}`),
+      onDone: () => { doneA += 1; },
+      onStop: () => { stoppedA += 1; },
+    }),
+    true
+  );
+
+  assert.equal(cancels, 1);
+  assert.equal(tts.isWordByWordPlaying(), true);
+  assert.deepEqual(queued.map((u) => u.text), ["Let's", "go", "home"]);
+  assert.equal(queued[0].rate, 0.75);
+
+  queued[0].onstart();
+  queued[1].onstart();
+  assert.deepEqual(startedA, ["0:Let's", "1:go"]);
+
+  // Stop interrupts session A cleanly
+  const staleUtter = queued[2];
+  tts.stop();
+  assert.equal(tts.isWordByWordPlaying(), false);
+  assert.equal(stoppedA, 1);
+
+  // Start session B and fire stale callbacks from session A -> must be ignored
+  const startedB = [];
+  let doneB = 0;
+  tts.speakWordByWord("Take care.", {
+    onWordStart: (idx) => startedB.push(idx),
+    onDone: () => { doneB += 1; },
+  });
+
+  staleUtter.onstart();
+  staleUtter.onend();
+  assert.equal(doneA, 0);
+  assert.deepEqual(startedB, []);
+  assert.equal(tts.isWordByWordPlaying(), true);
+
+  // Session B completes normally
+  const bFirst = queued[3];
+  const bLast = queued[4];
+  bFirst.onstart();
+  bLast.onstart();
+  bLast.onend();
+  assert.deepEqual(startedB, [0, 1]);
+  assert.equal(doneB, 1);
+  assert.equal(tts.isWordByWordPlaying(), false);
+});
+
 test("template hygiene: no personal/region strings, no forbidden browser tokens, API_BASE_URL is empty", () => {
   const forbiddenPersonal = new RegExp(
     ["\\uCC3D\\uC6D0", "aws" + "like6", "\\uC0BC\\uC131\\uC804\\uC790", "42fa" + "2711", "@gmail\\.com"].join("|")

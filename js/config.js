@@ -21,7 +21,7 @@ export const CONFIG = {
     appTitle: "생활 비서",
     activeTabs: ["영어"],
     fontScale: 1.2,
-    ttsRate: 0.85,
+    ttsRate: 0.9,
     dailyLimit: 5,
     farmRegion: "",
     stockWatchlist: "",
@@ -32,9 +32,9 @@ export const CONFIG = {
     { key: "농사", route: "farming", label: "농사", icon: "🌱", module: "placeholder" },
   ],
   TTS_RATE_OPTIONS: [
-    { value: 0.7, label: "느리게" },
-    { value: 0.85, label: "보통" },
-    { value: 1.0, label: "원래 속도" },
+    { value: 0.6, label: "아주 느리게" },
+    { value: 0.75, label: "느리게" },
+    { value: 0.9, label: "보통" },
   ],
   FONT_STEPS: [
     { step: 0, label: "보통" },

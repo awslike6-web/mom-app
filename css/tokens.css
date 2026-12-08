@@ -26,6 +26,9 @@
   --warn-soft: #FFF1D6;
   --warn-border: #B26A00;
 
+  --word-highlight-bg: #FFE066;
+  --word-highlight-border: #C48B00;
+
   --focus: #FFB000;
 
   --tap-min: 3.25rem;
