@@ -205,6 +205,11 @@ const METRICS_EXPR = `(() => {
     visibleDetailsCount: Array.from(document.querySelectorAll(".list-details")).filter((d) => !d.hidden).length,
     hasManualBox: Boolean(document.getElementById("manualFormBox")),
     candidateCount: document.querySelectorAll(".candidate").length,
+    hasFarmWeather: Boolean(document.getElementById("farmWeatherCard")),
+    hasFarmForecastList: Boolean(document.getElementById("farmForecastList")),
+    farmLogCount: document.querySelectorAll(".farm-log-card").length,
+    farmBlobImgCount: Array.from(document.querySelectorAll(".farm-photo-img")).filter((img) => String(img.src || "").startsWith("blob:")).length,
+    farmFamilyNoteCount: document.querySelectorAll(".farm-family-note").length,
   };
 })()`;
 
@@ -263,6 +268,47 @@ const SCENARIOS = [
   { name: "kakao-inapp", widths: [360, 390], url: `${STATIC_URL}/${LINK_LOCAL}`, preload: null, ua: KAKAO_UA, ignoreKakaoErr: true, actions: [], check: (m) => m.overlayId === "inAppOverlay" && !m.storage["mom-app:family-key:v1"] && m.hash.includes("key=") },
   { name: "invalid-link", widths: [360, 390], url: `${STATIC_URL}/#key=local-dev-key-1234&api=http%3A%2F%2Fevil.example.com`, preload: null, actions: [], check: (m) => m.overlayId === "invalidLinkOverlay" && !m.storage["mom-app:family-key:v1"] && !m.hash.includes("key=") },
   { name: "csp-workers-dev", widths: [360], url: `${STATIC_URL}/#key=local-dev-key-1234&api=https%3A%2F%2Fmom-app-api.csp-check.workers.dev`, preload: null, cspOnly: true, actions: [{ js: "void 0", waitMs: 2500 }], check: (m) => m.cspViolations.length === 0 },
+  {
+    name: "farming-main",
+    widths: [360, 390],
+    url: `${STATIC_URL}/#farming`,
+    preload: REMOTE,
+    actions: [
+      { js: `document.getElementById("farmWeatherToggleBtn")?.click()`, waitMs: 300 },
+      { js: `document.querySelector(".farm-photo-slot")?.scrollIntoView()`, waitMs: 700 },
+    ],
+    check: (m) =>
+      m.hasFarmWeather &&
+      m.hasFarmForecastList &&
+      m.farmLogCount >= 2 &&
+      m.farmBlobImgCount >= 1 &&
+      m.farmFamilyNoteCount >= 1,
+  },
+  {
+    name: "farming-flow",
+    widths: [360],
+    url: `${STATIC_URL}/#farming`,
+    preload: REMOTE,
+    actions: [
+      {
+        js: `(() => { const ta = document.getElementById("farmMemoInput"); ta.value = "오늘 토마토에 물 주고 순 쳐 줬어"; ta.dispatchEvent(new Event("input", { bubbles: true })); document.getElementById("farmAiParseBtn")?.click(); })()`,
+        waitMs: 500,
+      },
+      { js: `document.getElementById("saveFarmLogBtn")?.click()`, waitMs: 600 },
+    ],
+    check: (m) => m.farmLogCount >= 3 && m.stageText.includes("오늘 토마토에 물 주고 순 쳐 줬어"),
+  },
+  {
+    name: "farming-font-13",
+    widths: [360],
+    url: `${STATIC_URL}/#farming`,
+    preload: {
+      ...REMOTE,
+      "mom-app:font-step:v1": "1",
+    },
+    actions: [{ js: "void 0", waitMs: 500 }],
+    check: (m) => Number.parseFloat(m.fontScale) >= 1.3 && m.hasFarmWeather && m.farmLogCount >= 2,
+  },
   { name: "csp-control", widths: [360], url: `${STATIC_URL}/`, preload: ACK, cspControl: true, actions: [{ js: `fetch("https://example.com/csp-probe").catch(() => {})`, waitMs: 1000 }], check: (m) => m.cspViolations.length >= 1 },
 ];
 

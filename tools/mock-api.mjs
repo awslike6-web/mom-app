@@ -56,6 +56,89 @@ let stocks = [
 ];
 let nextStockSeq = stocks.length + 1;
 
+const SAMPLE_PNG_BYTES = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+  "base64"
+);
+
+let farmCrops = [
+  {
+    id: "20000000-0000-4000-8000-000000000001",
+    name: "방울토마토",
+    status: "재배중",
+    plantedDate: "2026-04-15",
+    zone: "윗밭 1줄",
+    memo: "모종 8포기",
+    createdTime: "2026-04-15T01:00:00.000Z",
+  },
+  {
+    id: "20000000-0000-4000-8000-000000000002",
+    name: "상추",
+    status: "재배중",
+    plantedDate: "2026-09-20",
+    zone: "아랫밭",
+    memo: "겉잎부터 수확",
+    createdTime: "2026-09-20T01:00:00.000Z",
+  },
+];
+let nextFarmCropSeq = farmCrops.length + 1;
+
+let farmLogs = [
+  {
+    id: "30000000-0000-4000-8000-000000000001",
+    title: "12/07 방울토마토 수확·물주기",
+    date: "2026-12-07",
+    cropIds: ["20000000-0000-4000-8000-000000000001"],
+    actions: ["수확", "물주기"],
+    memo: "빨갛게 익은 토마토 한 바구니 따고 아침에 물 듬뿍 줬어요.",
+    photoKey: "farming/2026/12/00000000-0000-4000-8000-000000000001.png",
+    aiDiagnosis: "",
+    familyNote: "토마토가 정말 탐스럽네요! 주말에 같이 따요 😊",
+    createdTime: "2026-12-07T02:00:00.000Z",
+  },
+  {
+    id: "30000000-0000-4000-8000-000000000002",
+    title: "12/06 상추 손질",
+    date: "2026-12-06",
+    cropIds: ["20000000-0000-4000-8000-000000000002"],
+    actions: ["손질"],
+    memo: "누런 겉잎 솎아 내고 비닐 덮개 다시 눌러 줌.",
+    photoKey: "",
+    aiDiagnosis: "",
+    familyNote: "",
+    createdTime: "2026-12-06T02:00:00.000Z",
+  },
+];
+let nextFarmLogSeq = farmLogs.length + 1;
+const farmPhotoStore = new Map([
+  ["farming/2026/12/00000000-0000-4000-8000-000000000001.png", { bytes: SAMPLE_PNG_BYTES, contentType: "image/png" }],
+]);
+
+const MOCK_FARM_WEATHER = {
+  regionLabel: "산비탈 텃밭",
+  provider: "hybrid-kma",
+  kmaFallback: false,
+  fromCache: false,
+  fetchedAt: "2026-12-08T12:00:00+09:00",
+  today: { date: "2026-12-08", icon: "☀️", condition: "맑음", tempCurrent: 9, tempMin: 2, tempMax: 12, pop: 10 },
+  summaryLine: "산비탈 텃밭 ☀️ 맑음 9℃ (2°~12°) · ❄️ 저온 주의",
+  frostWarning: {
+    active: true,
+    minTemp: 2,
+    dates: ["2026-12-08", "2026-12-09"],
+    message: "서리·저온 주의! 사흘 내 최저 2℃까지 내려갈 수 있어요. 여린 모종 덮개를 살펴 주세요.",
+  },
+  days: [
+    { date: "2026-12-08", source: "kma", icon: "☀️", condition: "맑음", tempMin: 2, tempMax: 12, pop: 10 },
+    { date: "2026-12-09", source: "kma", icon: "⛅", condition: "구름많음", tempMin: 2, tempMax: 11, pop: 20 },
+    { date: "2026-12-10", source: "kma", icon: "🌧️", condition: "비", tempMin: 4, tempMax: 10, pop: 70 },
+    { date: "2026-12-11", source: "open-meteo", icon: "☀️", condition: "맑음", tempMin: 5, tempMax: 13, pop: 0 },
+    { date: "2026-12-12", source: "open-meteo", icon: "⛅", condition: "구름조금", tempMin: 6, tempMax: 14, pop: 10 },
+    { date: "2026-12-13", source: "open-meteo", icon: "☀️", condition: "맑음", tempMin: 6, tempMax: 15, pop: 5 },
+    { date: "2026-12-14", source: "open-meteo", icon: "☁️", condition: "흐림", tempMin: 5, tempMax: 13, pop: 30 },
+  ],
+};
+
 function corsHeaders(origin) {
   const headers = {
     Vary: "Origin",
@@ -447,6 +530,154 @@ const server = http.createServer(async (req, res) => {
           { word: "유상증자", easy: "새 주식을 돈 받고 팔아 회사 자금을 늘리는 방법이에요." },
         ],
         caution: "단기간에 주가가 크게 흔들릴 수 있으니 서둘러 결정하지 마세요.",
+      },
+      origin
+    );
+  }
+
+  if (method === "GET" && pathname === "/api/farming/bootstrap") {
+    return sendJson(
+      res,
+      200,
+      {
+        capabilities: { photoUpload: true },
+        regionLabel: "산비탈 텃밭",
+        weather: MOCK_FARM_WEATHER,
+        crops: farmCrops,
+        logs: farmLogs,
+        nextCursor: null,
+      },
+      origin
+    );
+  }
+
+  if (method === "POST" && pathname === "/api/farming/logs") {
+    const body = await readJson(req).catch(() => ({}));
+    const date = body.date || "2026-12-08";
+    const [, mm, dd] = date.split("-");
+    const cropIds = Array.isArray(body.cropIds) ? body.cropIds : [];
+    const cropNames = Array.isArray(body.cropNames) ? body.cropNames : [];
+    const actions = Array.isArray(body.actions) && body.actions.length ? body.actions : ["메모"];
+    const cropLabel = cropNames.length ? cropNames[0] : "텃밭 전체";
+    const created = {
+      id: `30000000-0000-4000-8000-${String(nextFarmLogSeq++).padStart(12, "0")}`,
+      title: `${mm}/${dd} ${cropLabel} ${actions.join("·")}`,
+      date,
+      cropIds,
+      actions,
+      memo: String(body.memo || ""),
+      photoKey: String(body.photoKey || ""),
+      aiDiagnosis: String(body.aiDiagnosis || ""),
+      familyNote: "",
+      createdTime: new Date().toISOString(),
+    };
+    farmLogs.unshift(created);
+    return sendJson(res, 201, { ok: true, log: created }, origin);
+  }
+
+  const farmLogMatch = pathname.match(/^\/api\/farming\/logs\/([^/]+)$/);
+  if (farmLogMatch && method === "DELETE") {
+    const id = decodeURIComponent(farmLogMatch[1]);
+    farmLogs = farmLogs.filter((l) => l.id !== id);
+    return sendJson(res, 200, { ok: true, id }, origin);
+  }
+
+  if (method === "POST" && pathname === "/api/farming/crops") {
+    const body = await readJson(req).catch(() => ({}));
+    const created = {
+      id: `20000000-0000-4000-8000-${String(nextFarmCropSeq++).padStart(12, "0")}`,
+      name: String(body.name || "새 작물"),
+      status: String(body.status || "재배중"),
+      plantedDate: String(body.plantedDate || ""),
+      zone: String(body.zone || ""),
+      memo: String(body.memo || ""),
+      createdTime: new Date().toISOString(),
+    };
+    farmCrops.unshift(created);
+    return sendJson(res, 201, { ok: true, crop: created }, origin);
+  }
+
+  const farmCropMatch = pathname.match(/^\/api\/farming\/crops\/([^/]+)$/);
+  if (farmCropMatch && method === "PATCH") {
+    const id = decodeURIComponent(farmCropMatch[1]);
+    const body = await readJson(req).catch(() => ({}));
+    const crop = farmCrops.find((c) => c.id === id);
+    if (!crop) return sendJson(res, 404, { error: "Not found" }, origin);
+    if (Object.hasOwn(body, "status")) crop.status = String(body.status);
+    if (Object.hasOwn(body, "zone")) crop.zone = String(body.zone || "");
+    if (Object.hasOwn(body, "memo")) crop.memo = String(body.memo || "");
+    return sendJson(res, 200, { ok: true, crop }, origin);
+  }
+
+  if (method === "POST" && pathname === "/api/farming/photo") {
+    const photoKey = `farming/2026/12/00000000-0000-4000-8000-${String(Date.now()).slice(-12).padStart(12, "0")}.png`;
+    farmPhotoStore.set(photoKey, { bytes: SAMPLE_PNG_BYTES, contentType: "image/png" });
+    return sendJson(res, 201, { ok: true, photoKey }, origin);
+  }
+
+  const farmPhotoMatch = pathname.match(/^\/api\/farming\/photo\/(.+)$/);
+  if (farmPhotoMatch && method === "GET") {
+    const key = decodeURIComponent(farmPhotoMatch[1]);
+    const entry = farmPhotoStore.get(key);
+    if (!entry) return sendJson(res, 404, { error: "Not found" }, origin);
+    res.writeHead(200, {
+      "Content-Type": entry.contentType,
+      "Cache-Control": "private, max-age=86400",
+      ...corsHeaders(origin),
+    });
+    res.end(entry.bytes);
+    return;
+  }
+
+  if (method === "POST" && pathname === "/api/farming/ai/parse") {
+    const body = await readJson(req).catch(() => ({}));
+    const text = String(body.text || "");
+    const crops = Array.isArray(body.crops) ? body.crops : [];
+    const matchedCrops = crops.filter((c) => text.includes(c.name) || (c.name.includes("토마토") && text.includes("토마토")));
+    const actions = [];
+    if (text.includes("물")) actions.push("물주기");
+    if (text.includes("거름") || text.includes("약")) actions.push("거름·약");
+    if (text.includes("수확") || text.includes("따")) actions.push("수확");
+    if (text.includes("순") || text.includes("손질")) actions.push("손질");
+    return sendJson(
+      res,
+      200,
+      {
+        cropIds: matchedCrops.map((c) => c.id),
+        actions: actions.length ? actions : ["메모"],
+        cleanedMemo: text.trim() || "오늘 텃밭을 돌보았어요.",
+      },
+      origin
+    );
+  }
+
+  if (method === "POST" && pathname === "/api/farming/ai/diagnose") {
+    return sendJson(
+      res,
+      200,
+      {
+        summary: "잎 색이 대체로 건강하지만 아랫잎 끝이 조금 마른 모습이에요.",
+        cause: "최근 찬 바람이나 물 마름 때문일 가능성이 높아요.",
+        actions: ["아침 햇볕이 들 때 흙을 만져 보고 물 주기", "마른 아랫잎만 가위로 살짝 정리하기"],
+      },
+      origin
+    );
+  }
+
+  if (method === "POST" && pathname === "/api/farming/ai/guide") {
+    const body = await readJson(req).catch(() => ({}));
+    return sendJson(
+      res,
+      200,
+      {
+        cropName: body.cropName || "작물",
+        regionLabel: body.regionLabel || "",
+        month: body.month || 12,
+        lines: [
+          "추운 밤에는 부직포나 비닐 덮개로 찬 바람을 막아 주세요.",
+          "물은 햇살이 따뜻한 오전 중에 뿌리 쪽에만 조금씩 주세요.",
+          "시든 잎을 떼어 내면 바람이 잘 통해 병을 줄일 수 있어요.",
+        ],
       },
       origin
     );

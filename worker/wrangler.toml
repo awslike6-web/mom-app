@@ -6,11 +6,19 @@ compatibility_date = "2025-01-01"
 # - NOTION_TOKEN          : Notion Integration Secret Token
 # - NOTION_CONFIG_DB_ID   : 운영 설정 DB ID
 # - NOTION_ENGLISH_DB_ID  : 영어 복습 DB ID
-# - NOTION_STOCKS_DB_ID   : 주식 관심종목 DB ID
-# - LLM_API_KEY           : Google AI Studio Gemini API Key
-# - FAMILY_ACCESS_KEY     : 프론트엔드 X-Family-Key 인증 헤더 검증용 가족 키
-# - ALLOWED_ORIGINS       : 허용 Origin 목록 (쉼표 구분, 예: https://<github-id>.github.io)
+# - NOTION_STOCKS_DB_ID     : 주식 관심종목 DB ID
+# - NOTION_FARM_CROPS_DB_ID : 농사 재배 작물 DB ID
+# - NOTION_FARM_LOGS_DB_ID  : 농사 텃밭 일지 DB ID
+# - KMA_API_KEY             : 공공데이터포털 기상청 단기예보 Decoding 키 (미설정 시 Open-Meteo 폴백)
+# - LLM_API_KEY             : Google AI Studio Gemini API Key
+# - FAMILY_ACCESS_KEY       : 프론트엔드 X-Family-Key 인증 헤더 검증용 가족 키
+# - ALLOWED_ORIGINS         : 허용 Origin 목록 (쉼표 구분, 예: https://<github-id>.github.io)
 #
 # 선택 환경 변수 ([vars] 또는 secret으로 지정 가능)
 # - LLM_MODEL             : 기본값 "gemini-4-hydrogen"
 # - LLM_FALLBACK_MODEL    : 기본값 "gemini-3.5-flash-lite"
+#
+# Cloudflare R2 사진 저장소 바인딩
+[[r2_buckets]]
+binding = "FARM_PHOTOS"
+bucket_name = "mom-app-farm-photos"

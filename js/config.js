@@ -15,6 +15,7 @@ export const CONFIG = {
     TTS_RATE: "mom-app:tts-rate:v1",
     FONT_STEP: "mom-app:font-step:v1",
     STOCKS_OVERVIEW_CACHE: "mom-app:stocks:overview",
+    FARM_GUIDE_PREFIX: "mom-app:farm-guide:",
   },
   STOCKS_OVERVIEW_TTL_MS: 10 * 60 * 1000,
   DEFAULT_REMOTE_CONFIG: {
@@ -29,7 +30,7 @@ export const CONFIG = {
   TABS: [
     { key: "영어", route: "english", label: "영어", icon: "🔤", module: "english" },
     { key: "주식", route: "stocks", label: "주식", icon: "📈", module: "stocks" },
-    { key: "농사", route: "farming", label: "농사", icon: "🌱", module: "placeholder" },
+    { key: "농사", route: "farming", label: "농사", icon: "🌱", module: "farming" },
   ],
   TTS_RATE_OPTIONS: [
     { value: 0.6, label: "아주 느리게" },

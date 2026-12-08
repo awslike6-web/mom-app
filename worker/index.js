@@ -23,6 +23,18 @@ import {
   handleStocksOverview,
   handleStocksSearch,
 } from "./stocks.js";
+import {
+  handleCreateFarmCrop,
+  handleCreateFarmLog,
+  handleDeleteFarmLog,
+  handleFarmAiDiagnose,
+  handleFarmAiGuide,
+  handleFarmAiParse,
+  handleFarmingBootstrap,
+  handleGetFarmPhoto,
+  handlePatchFarmCrop,
+  handleUploadFarmPhoto,
+} from "./farming.js";
 
 function safeDecodeSegment(seg) {
   try {
@@ -52,6 +64,28 @@ function matchRoute(pathname) {
     const id = safeDecodeSegment(stockItemMatch[1]);
     return id ? { route: "stocks-item-id", id } : null;
   }
+  if (pathname === "/api/farming/bootstrap") return { route: "farming-bootstrap" };
+  if (pathname === "/api/farming/logs") return { route: "farming-logs" };
+  const farmLogMatch = pathname.match(/^\/api\/farming\/logs\/([^/]+)$/);
+  if (farmLogMatch) {
+    const id = safeDecodeSegment(farmLogMatch[1]);
+    return id ? { route: "farming-log-delete", id } : null;
+  }
+  if (pathname === "/api/farming/crops") return { route: "farming-crops" };
+  const farmCropMatch = pathname.match(/^\/api\/farming\/crops\/([^/]+)$/);
+  if (farmCropMatch) {
+    const id = safeDecodeSegment(farmCropMatch[1]);
+    return id ? { route: "farming-crop-patch", id } : null;
+  }
+  if (pathname === "/api/farming/photo") return { route: "farming-photo-upload" };
+  const farmPhotoMatch = pathname.match(/^\/api\/farming\/photo\/(.+)$/);
+  if (farmPhotoMatch) {
+    const key = safeDecodeSegment(farmPhotoMatch[1]);
+    return key ? { route: "farming-photo-get", key } : null;
+  }
+  if (pathname === "/api/farming/ai/parse") return { route: "farming-ai-parse" };
+  if (pathname === "/api/farming/ai/diagnose") return { route: "farming-ai-diagnose" };
+  if (pathname === "/api/farming/ai/guide") return { route: "farming-ai-guide" };
   return null;
 }
 
@@ -73,7 +107,7 @@ function hasRequiredSecrets(route, env) {
   if (route === "english-analyze") {
     return Boolean(env.LLM_API_KEY);
   }
-  if (route.startsWith("stocks-")) {
+  if (route.startsWith("stocks-") || route.startsWith("farming-")) {
     return true;
   }
   return false;
@@ -125,7 +159,17 @@ export function createWorkerHandler(fetchImpl = fetch) {
       (matched.route === "stocks-items" && method === "POST") ||
       (matched.route === "stocks-briefing" && method === "POST") ||
       (matched.route === "stocks-explain" && method === "POST") ||
-      (matched.route === "stocks-item-id" && (method === "PATCH" || method === "DELETE"));
+      (matched.route === "stocks-item-id" && (method === "PATCH" || method === "DELETE")) ||
+      (matched.route === "farming-bootstrap" && method === "GET") ||
+      (matched.route === "farming-logs" && method === "POST") ||
+      (matched.route === "farming-log-delete" && method === "DELETE") ||
+      (matched.route === "farming-crops" && method === "POST") ||
+      (matched.route === "farming-crop-patch" && method === "PATCH") ||
+      (matched.route === "farming-photo-upload" && method === "POST") ||
+      (matched.route === "farming-photo-get" && method === "GET") ||
+      (matched.route === "farming-ai-parse" && method === "POST") ||
+      (matched.route === "farming-ai-diagnose" && method === "POST") ||
+      (matched.route === "farming-ai-guide" && method === "POST");
 
     if (!isValidMethodForRoute) {
       return jsonResponse({ error: "Method not allowed for this route" }, 405, origin, env);
@@ -218,6 +262,62 @@ export function createWorkerHandler(fetchImpl = fetch) {
       if (matched.route === "stocks-explain") {
         const body = await readJsonBody(request);
         const result = await handleStockExplain(env, body, fetchImpl);
+        return jsonResponse(result, 200, origin, env);
+      }
+
+      if (matched.route === "farming-bootstrap") {
+        const result = await handleFarmingBootstrap(env, url, fetchImpl);
+        return jsonResponse(result, 200, origin, env);
+      }
+
+      if (matched.route === "farming-logs") {
+        const body = await readJsonBody(request);
+        const result = await handleCreateFarmLog(env, body, fetchImpl);
+        return jsonResponse(result.data, result.status, origin, env);
+      }
+
+      if (matched.route === "farming-log-delete") {
+        const result = await handleDeleteFarmLog(env, matched.id, fetchImpl);
+        return jsonResponse(result, 200, origin, env);
+      }
+
+      if (matched.route === "farming-crops") {
+        const body = await readJsonBody(request);
+        const result = await handleCreateFarmCrop(env, body, fetchImpl);
+        return jsonResponse(result.data, result.status, origin, env);
+      }
+
+      if (matched.route === "farming-crop-patch") {
+        const body = await readJsonBody(request);
+        const result = await handlePatchFarmCrop(env, matched.id, body, fetchImpl);
+        return jsonResponse(result, 200, origin, env);
+      }
+
+      if (matched.route === "farming-photo-upload") {
+        const body = await readJsonBody(request);
+        const result = await handleUploadFarmPhoto(env, body);
+        return jsonResponse(result.data, result.status, origin, env);
+      }
+
+      if (matched.route === "farming-photo-get") {
+        return await handleGetFarmPhoto(env, matched.key, origin);
+      }
+
+      if (matched.route === "farming-ai-parse") {
+        const body = await readJsonBody(request);
+        const result = await handleFarmAiParse(env, body, fetchImpl);
+        return jsonResponse(result, 200, origin, env);
+      }
+
+      if (matched.route === "farming-ai-diagnose") {
+        const body = await readJsonBody(request);
+        const result = await handleFarmAiDiagnose(env, body, fetchImpl);
+        return jsonResponse(result, 200, origin, env);
+      }
+
+      if (matched.route === "farming-ai-guide") {
+        const body = await readJsonBody(request);
+        const result = await handleFarmAiGuide(env, body, fetchImpl);
         return jsonResponse(result, 200, origin, env);
       }
 

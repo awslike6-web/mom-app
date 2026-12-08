@@ -2,6 +2,7 @@ import { createApiClient } from "./api.js";
 import { CONFIG } from "./config.js";
 import { createDataService, normalizeConfig } from "./data.js";
 import { createEnglishModule } from "./modules/english.js";
+import { createFarmingModule } from "./modules/farming.js";
 import { createPlaceholderModule } from "./modules/placeholder.js";
 import { createStocksModule } from "./modules/stocks.js";
 import {
@@ -369,7 +370,9 @@ export async function boot() {
       ? createEnglishModule(ctx)
       : tabDef.module === "stocks"
         ? createStocksModule(ctx)
-        : createPlaceholderModule(ctx, tabDef);
+        : tabDef.module === "farming"
+          ? createFarmingModule(ctx)
+          : createPlaceholderModule(ctx, tabDef);
 
     state.activeModule.mount(appStage, route);
     appStage?.focus?.({ preventScroll: true });
